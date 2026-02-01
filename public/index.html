@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Price Aggregator - Live View</title>
+</head>
+<body>
+    <h1>Product Price Aggregator - Live View</h1>
+    <p>Status: <span id="status">Connecting...</span></p>
+    <p>Last updated: <span id="lastUpdate">-</span></p>
+    <hr>
+    <h2>Products</h2>
+    <table border="1">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Provider</th>
+                <th>Price</th>
+                <th>Currency</th>
+                <th>Available</th>
+                <th>Last Updated</th>
+            </tr>
+        </thead>
+        <tbody id="products">
+            <tr><td colspan="6">Loading...</td></tr>
+        </tbody>
+    </table>
+
+    <script>
+        const statusEl = document.getElementById('status');
+        const lastUpdateEl = document.getElementById('lastUpdate');
+        const productsEl = document.getElementById('products');
+
+        function connect() {
+            const eventSource = new EventSource('/products/stream');
+
+            eventSource.onopen = function() {
+                statusEl.textContent = 'Connected';
+            };
+
+            eventSource.onmessage = function(event) {
+                try {
+                    const response = JSON.parse(event.data);
+                    lastUpdateEl.textContent = new Date().toLocaleTimeString();
+
+                    if (response.data && response.data.length > 0) {
+                        productsEl.innerHTML = response.data.map(product => `
+                            <tr>
+                                <td>${product.name}</td>
+                                <td>${product.provider}</td>
+                                <td>${product.price.toFixed(2)}</td>
+                                <td>${product.currency}</td>
+                                <td>${product.availability ? 'Yes' : 'No'}</td>
+                                <td>${new Date(product.lastUpdated).toLocaleString()}</td>
+                            </tr>
+                        `).join('');
+                    } else {
+                        productsEl.innerHTML = '<tr><td colspan="6">No products available</td></tr>';
+                    }
+                } catch (e) {
+                    console.error('Error parsing data:', e);
+                }
+            };
+
+            eventSource.onerror = function() {
+                statusEl.textContent = 'Disconnected - Reconnecting...';
+                eventSource.close();
+                setTimeout(connect, 3000);
+            };
+        }
+
+        connect();
+    </script>
+</body>
+</html>

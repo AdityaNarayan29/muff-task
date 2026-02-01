@@ -1,0 +1,56 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Provider {
+  id        String    @id @default(uuid())
+  name      String    @unique
+  baseUrl   String
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  products  Product[]
+}
+
+model Product {
+  id              String         @id @default(uuid())
+  externalId      String
+  name            String
+  description     String?
+  price           Decimal        @db.Decimal(10, 2)
+  currency        String         @default("USD")
+  availability    Boolean        @default(true)
+  providerId      String
+  provider        Provider       @relation(fields: [providerId], references: [id])
+  lastUpdated     DateTime
+  isStale         Boolean        @default(false)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  priceHistory    PriceHistory[]
+
+  @@unique([externalId, providerId])
+  @@index([name])
+  @@index([price])
+  @@index([availability])
+  @@index([providerId])
+  @@index([isStale])
+  @@index([lastUpdated])
+}
+
+model PriceHistory {
+  id           String   @id @default(uuid())
+  productId    String
+  product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  price        Decimal  @db.Decimal(10, 2)
+  currency     String
+  availability Boolean
+  recordedAt   DateTime @default(now())
+
+  @@index([productId])
+  @@index([recordedAt])
+}
